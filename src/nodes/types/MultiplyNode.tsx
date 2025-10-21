@@ -1,4 +1,4 @@
-import { sleep, T, useEditor } from 'tldraw'
+import { T, useEditor } from 'tldraw'
 import { MultiplyIcon } from '../../components/icons/MultiplyIcon'
 import {
 	NODE_HEADER_HEIGHT_PX,
@@ -16,6 +16,7 @@ import {
 	NodeComponentProps,
 	NodeDefinition,
 	NodeInputRow,
+	sleep,
 	updateNode,
 } from './shared'
 

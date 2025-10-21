@@ -9,6 +9,7 @@ import {
 	useEditor,
 	useValue,
 } from 'tldraw'
+import { FlowRuleEditor } from './components/FlowRuleEditor.tsx'
 import { OnCanvasComponentPicker } from './components/OnCanvasComponentPicker.tsx'
 import { WorkflowRegions } from './components/WorkflowRegions.tsx'
 import { overrides, WorkflowToolbar } from './components/WorkflowToolbar.tsx'
@@ -28,6 +29,7 @@ const bindingUtils = [ConnectionBindingUtil]
 const components: TLComponents = {
 	InFrontOfTheCanvas: () => (
 		<>
+			<FlowRuleEditor />
 			<OnCanvasComponentPicker />
 			<WorkflowRegions />
 		</>

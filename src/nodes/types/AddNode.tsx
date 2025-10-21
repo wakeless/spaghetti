@@ -1,4 +1,4 @@
-import { Editor, getIndexAbove, getIndicesBetween, IndexKey, sleep, T, useEditor } from 'tldraw'
+import { Editor, getIndexAbove, getIndicesBetween, IndexKey, T, useEditor } from 'tldraw'
 import { AddIcon } from '../../components/icons/AddIcon'
 import {
 	NODE_HEADER_HEIGHT_PX,
@@ -18,6 +18,7 @@ import {
 	NodeComponentProps,
 	NodeDefinition,
 	NodeInputRow,
+	sleep,
 	updateNode,
 } from './shared'
 

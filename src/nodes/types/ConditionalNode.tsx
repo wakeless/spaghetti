@@ -1,4 +1,4 @@
-import { sleep, T, useEditor } from 'tldraw'
+import { T, useEditor } from 'tldraw'
 import { ConditionalIcon } from '../../components/icons/ConditionalIcon'
 import {
 	NODE_HEADER_HEIGHT_PX,
@@ -18,6 +18,7 @@ import {
 	NodeDefinition,
 	NodeInputRow,
 	NodeRow,
+	sleep,
 	STOP_EXECUTION,
 	updateNode,
 } from './shared'

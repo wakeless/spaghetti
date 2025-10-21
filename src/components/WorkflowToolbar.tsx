@@ -108,7 +108,12 @@ export function WorkflowToolbar() {
 				<NoteToolbarItem />
 			</TldrawUiMenuGroup>
 
-			<TldrawUiMenuGroup id="nodes">
+			<TldrawUiMenuGroup id="systems-nodes">
+				<ToolbarItem tool="node-store" />
+				<ToolbarItem tool="node-generator" />
+			</TldrawUiMenuGroup>
+
+			<TldrawUiMenuGroup id="other-nodes">
 				<MathematicalToolbarItem />
 				<ToolbarItem tool="node-slider" />
 				<ToolbarItem tool="node-conditional" />

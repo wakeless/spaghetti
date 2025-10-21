@@ -1,75 +1,84 @@
 import classNames from 'classnames'
-import { PointerEvent, useCallback, useRef, useState } from 'react'
-import {
-	Editor,
-	T,
-	TldrawUiButton,
-	TldrawUiButtonIcon,
-	TLShapeId,
-	TLUiIconJsx,
-	useEditor,
-	useValue,
-} from 'tldraw'
-import { AddIcon } from '../../components/icons/AddIcon'
-import { SubtractIcon } from '../../components/icons/SubtractIcon'
+import { Editor } from 'tldraw'
 import { NODE_HEADER_HEIGHT_PX, NODE_WIDTH_PX } from '../../constants'
-import { Port, PortId, ShapePort } from '../../ports/Port'
-import { getNodeInputPortValues } from '../nodePorts'
+import { ShapePort } from '../../ports/Port'
 import { NodeShape } from '../NodeShapeUtil'
-import { NodeType } from '../nodeTypes'
 
-export type WorkflowValue = number
+// Import the base node definition types from separate file to avoid circular dependencies
+export {
+	NodeDefinition,
+	STOP_EXECUTION,
+} from './NodeDefinition'
+export type {
+	NodeDefinitionConstructor,
+	NodeComponentProps,
+	InfoValues,
+	ExecutionResult,
+	InputValues,
+	WorkflowValue,
+} from './NodeDefinition'
+import type { InfoValues } from './NodeDefinition'
+import { STOP_EXECUTION } from './NodeDefinition'
 
-/**
- * A special value that can be returned from a node to indicate that execution should stop.
- */
-export type STOP_EXECUTION = typeof STOP_EXECUTION
-export const STOP_EXECUTION = Symbol('STOP_EXECUTION')
+// Re-export NodeInputRow from separate file to avoid circular dependencies
+export { NodeInputRow } from './NodeInputRow'
 
-export interface InfoValues {
-	[key: string]: { value: WorkflowValue | STOP_EXECUTION; isOutOfDate: boolean }
+// Stock-related types for systems modeling
+export interface Stock {
+	type: string
+	quantity: number
 }
 
-export interface ExecutionResult {
-	[key: string]: WorkflowValue | STOP_EXECUTION
+export interface StockLevel {
+	[stockType: string]: number
 }
 
-export interface InputValues {
-	[key: string]: WorkflowValue
+export interface FlowRule {
+	id: string
+	name: string
+	formula: string // e.g., "stock * 0.05", "10", "stock * rate"
+	description?: string
+	enabled: boolean
 }
 
-export interface NodeComponentProps<Node extends { type: string }> {
-	shape: NodeShape
-	node: Node
-}
+// Predefined flow rule templates
+export const FLOW_RULE_TEMPLATES: FlowRule[] = [
+	{
+		id: 'fixed',
+		name: 'Fixed Rate',
+		formula: '10',
+		description: 'Transfer a fixed amount per tick',
+		enabled: true,
+	},
+	{
+		id: 'percentage',
+		name: 'Percentage',
+		formula: 'stock * 0.05',
+		description: 'Transfer 5% of source stock',
+		enabled: true,
+	},
+	{
+		id: 'growth',
+		name: 'Growth Rate',
+		formula: 'stock * 1.05',
+		description: 'Multiply stock by 1.05 (5% growth)',
+		enabled: true,
+	},
+	{
+		id: 'custom',
+		name: 'Custom',
+		formula: '',
+		description: 'Custom formula',
+		enabled: true,
+	},
+]
 
-export abstract class NodeDefinition<Node extends { type: string }> {
-	constructor(public readonly editor: Editor) {
-		const ctor = this.constructor as NodeDefinitionConstructor<Node>
-		this.type = ctor.type
-		this.validator = ctor.validator
-	}
+// Systems modeling value types
+export type SystemValue = StockLevel | Stock | number
 
-	readonly type: Node['type']
-	readonly validator: T.Validator<Node>
-	abstract readonly title: string
-	abstract readonly heading?: string
-	abstract readonly icon: TLUiIconJsx
-
-	abstract getDefault(): Node
-	abstract getBodyHeightPx(shape: NodeShape, node: Node): number
-	abstract getPorts(shape: NodeShape, node: Node): Record<string, ShapePort>
-	onPortConnect(_shape: NodeShape, _node: Node, _port: PortId): void {}
-	onPortDisconnect(_shape: NodeShape, _node: Node, _port: PortId): void {}
-	abstract getOutputInfo(shape: NodeShape, node: Node, inputs: InfoValues): InfoValues
-	abstract execute(shape: NodeShape, node: Node, inputs: InputValues): Promise<ExecutionResult>
-	abstract Component: React.ComponentType<NodeComponentProps<Node>>
-}
-
-export interface NodeDefinitionConstructor<Node extends { type: string }> {
-	new (editor: Editor): NodeDefinition<Node>
-	readonly type: Node['type']
-	readonly validator: T.Validator<Node>
+// Utility function for async delays (replacement for tldraw sleep)
+export function sleep(ms: number): Promise<void> {
+	return new Promise(resolve => setTimeout(resolve, ms))
 }
 
 /**
@@ -85,7 +94,7 @@ export const outputPort: ShapePort = {
 /**
  * Update the `node` prop within a node shape.
  */
-export function updateNode<T extends NodeType>(
+export function updateNode<T extends { type: string }>(
 	editor: Editor,
 	shape: NodeShape,
 	update: (node: T) => T,
@@ -94,7 +103,7 @@ export function updateNode<T extends NodeType>(
 	editor.updateShape<NodeShape>({
 		id: shape.id,
 		type: shape.type,
-		props: { node: update(shape.props.node as T), isOutOfDate },
+		props: { node: update(shape.props.node as unknown as T) as any, isOutOfDate },
 	})
 }
 
@@ -116,96 +125,6 @@ export function NodeRow({
 	)
 }
 
-/**
- * A row in a node for a numeric input. If the port is connected, the input is disabled and the
- * value is taken from the port. Otherwise, the input is editable with a spinner for incrementing
- * and decrementing the value.
- */
-export function NodeInputRow({
-	shapeId,
-	portId,
-	value,
-	onChange,
-	onBlur,
-}: {
-	shapeId: TLShapeId
-	portId: PortId
-	value: number
-	onChange: (value: number) => void
-	onBlur?: () => void
-}) {
-	const editor = useEditor()
-	const inputRef = useRef<HTMLInputElement>(null)
-	const portInfo = useValue('from port', () => getNodeInputPortValues(editor, shapeId)[portId], [
-		editor,
-		shapeId,
-		portId,
-	])
-	const valueFromPort = portInfo?.value
-	const isOutOfDate = portInfo?.isOutOfDate
-
-	const [pendingValue, setPendingValue] = useState<string | null>(null)
-
-	const onPointerDown = useCallback((event: PointerEvent) => {
-		event.stopPropagation()
-	}, [])
-
-	const onSpinner = (delta: number) => {
-		const newValue = value + delta
-		onChange(newValue)
-		setPendingValue(String(newValue))
-		inputRef.current?.focus()
-	}
-
-	return (
-		<NodeRow className="NodeInputRow">
-			<Port shapeId={shapeId} portId={portId} />
-			{isOutOfDate || valueFromPort === STOP_EXECUTION ? (
-				<NodeValue value={isOutOfDate ? STOP_EXECUTION : valueFromPort} />
-			) : (
-				<input
-					ref={inputRef}
-					type="text"
-					inputMode="decimal"
-					disabled={valueFromPort != null}
-					value={valueFromPort ?? pendingValue ?? value}
-					onChange={(e) => {
-						setPendingValue(e.currentTarget.value)
-						const asNumber = Number(e.currentTarget.value.trim())
-						if (Number.isNaN(asNumber)) return
-						onChange(asNumber)
-					}}
-					onPointerDown={onPointerDown}
-					onBlur={() => {
-						setPendingValue(null)
-						onBlur?.()
-					}}
-					onFocus={() => {
-						editor.setSelectedShapes([shapeId])
-					}}
-				/>
-			)}
-			<div className="NodeInputRow-buttons">
-				<TldrawUiButton
-					title="decrement"
-					type="icon"
-					onPointerDown={onPointerDown}
-					onClick={() => onSpinner(-1)}
-				>
-					<TldrawUiButtonIcon icon={<SubtractIcon />} />
-				</TldrawUiButton>
-				<TldrawUiButton
-					title="increment"
-					type="icon"
-					onPointerDown={onPointerDown}
-					onClick={() => onSpinner(1)}
-				>
-					<TldrawUiButtonIcon icon={<AddIcon />} />
-				</TldrawUiButton>
-			</div>
-		</NodeRow>
-	)
-}
 
 /**
  * Format a number to display with up to 5 significant figures, using suffixes for large numbers.

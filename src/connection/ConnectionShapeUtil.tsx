@@ -7,6 +7,7 @@ import {
 	RecordProps,
 	SVGContainer,
 	ShapeUtil,
+	T,
 	TLBaseShape,
 	TLHandle,
 	TLHandleDragInfo,
@@ -20,6 +21,7 @@ import {
 	vecModelValidator,
 } from 'tldraw'
 import { onCanvasComponentPickerState } from '../components/OnCanvasComponentPicker'
+import { flowRuleEditorState } from '../components/FlowRuleEditor'
 import {
 	CONNECTION_CENTER_HANDLE_HOVER_SIZE_PX,
 	CONNECTION_CENTER_HANDLE_SIZE_PX,
@@ -34,7 +36,6 @@ import {
 	getConnectionBindings,
 	removeConnectionBinding,
 } from './ConnectionBindingUtil'
-import { insertNodeWithinConnection } from './insertNodeWithinConnection'
 
 /**
  * A connection shape is a directed connection between two node shapes. It has a start point, and an
@@ -50,6 +51,13 @@ export type ConnectionShape = TLBaseShape<
 	{
 		start: VecModel
 		end: VecModel
+		flowRule?: {
+			id: string
+			name: string
+			formula: string
+			description?: string
+			enabled: boolean
+		}
 	}
 >
 
@@ -58,17 +66,31 @@ export class ConnectionShapeUtil extends ShapeUtil<ConnectionShape> {
 	static override props: RecordProps<ConnectionShape> = {
 		start: vecModelValidator,
 		end: vecModelValidator,
+		flowRule: T.optional(T.object({
+			id: T.string,
+			name: T.string,
+			formula: T.string,
+			description: T.optional(T.string),
+			enabled: T.boolean,
+		})),
 	}
 
 	getDefaultProps(): ConnectionShape['props'] {
 		return {
 			start: { x: 0, y: 0 },
 			end: { x: 100, y: 100 },
+			flowRule: {
+				id: 'fixed',
+				name: 'Fixed Rate',
+				formula: '10',
+				description: 'Transfer a fixed amount per tick',
+				enabled: true,
+			},
 		}
 	}
 
 	override canEdit() {
-		return false
+		return true
 	}
 	override canResize() {
 		return false
@@ -319,16 +341,26 @@ function ConnectionShape({ connection }: { connection: ConnectionShape }) {
 		[connection.id, editor]
 	)
 
+	// Calculate midpoint for flow rule label
+	const midpoint = Vec.Lrp(start, end, 0.5)
+	const flowRule = connection.props.flowRule
+
 	return (
 		<SVGContainer
 			className={classNames('ConnectionShape', isInactive && 'ConnectionShape_inactive')}
 		>
 			<path d={getConnectionPath(start, end)} />
+			{flowRule && (
+				<FlowRuleLabel
+					position={midpoint}
+					flowRule={flowRule}
+				/>
+			)}
 		</SVGContainer>
 	)
 }
 
-// Center handle component that allows inserting nodes in the middle of connections
+// Center handle component that allows editing flow rules
 function ConnectionCenterHandle({
 	connection,
 	center,
@@ -338,20 +370,48 @@ function ConnectionCenterHandle({
 }) {
 	const editor = useEditor()
 
-	// Only show the center handle when zoomed in and the connection is fully bound
+	// Only show the center handle when the connection is fully bound
 	const shouldShowCenterHandle = useValue(
 		'shouldShowCenterHandle',
 		() => {
 			const bindings = getConnectionBindings(editor, connection)
 			const isFullyBound = !!bindings.start && !!bindings.end
-			return editor.getZoomLevel() > 0.5 && isFullyBound
+			// Show at lower zoom levels so it's easier to see and click
+			return editor.getZoomLevel() > 0.3 && isFullyBound
 		},
 		[editor, connection.id]
 	)
 
+	const handleSaveRule = (newFlowRule: NonNullable<ConnectionShape['props']['flowRule']>) => {
+		editor.updateShape({
+			id: connection.id,
+			type: 'connection',
+			props: {
+				...connection.props,
+				flowRule: newFlowRule,
+			},
+		})
+	}
+
+	const handleCancelEdit = () => {
+		flowRuleEditorState.set(editor, null)
+	}
+
+	const handleClick = () => {
+		if (connection.props.flowRule) {
+			flowRuleEditorState.set(editor, {
+				connectionShapeId: connection.id,
+				flowRule: connection.props.flowRule,
+				onSave: handleSaveRule,
+				onClose: handleCancelEdit,
+			})
+		}
+	}
+
 	const plusR = CONNECTION_CENTER_HANDLE_SIZE_PX / 3 - 1
 
 	if (!shouldShowCenterHandle) return null
+
 
 	return (
 		<g
@@ -360,9 +420,7 @@ function ConnectionCenterHandle({
 				transform: `translate(${center.x}px, ${center.y}px) scale(max(0.5, calc(1 / var(--tl-zoom))))`,
 			}}
 			onPointerDown={editor.markEventAsHandled}
-			onClick={() => {
-				insertNodeWithinConnection(editor, connection)
-			}}
+			onClick={handleClick}
 		>
 			<circle
 				className="ConnectionCenterHandle-hover"
@@ -376,6 +434,48 @@ function ConnectionCenterHandle({
 		</g>
 	)
 }
+
+// Flow rule label component that shows the rule information only
+function FlowRuleLabel({
+	position,
+	flowRule,
+}: {
+	position: Vec
+	flowRule: NonNullable<ConnectionShape['props']['flowRule']>
+}) {
+	return (
+		<g
+			className="FlowRuleLabel"
+			style={{
+				transform: `translate(${position.x}px, ${position.y}px) scale(max(0.7, calc(1 / var(--tl-zoom))))`,
+			}}
+		>
+			<rect
+				x="-30"
+				y="-10"
+				width="60"
+				height="20"
+				rx="10"
+				fill="var(--tl-color-panel)"
+				stroke="var(--tl-color-text-3)"
+				strokeWidth="1"
+				style={{ pointerEvents: 'none' }}
+			/>
+			<text
+				x="0"
+				y="0"
+				textAnchor="middle"
+				dominantBaseline="central"
+				fontSize="10"
+				fill="var(--tl-color-text)"
+				style={{ pointerEvents: 'none', userSelect: 'none' }}
+			>
+				{flowRule.name}
+			</text>
+		</g>
+	)
+}
+
 
 // Calculate control points for smooth bezier curves
 function getConnectionControlPoints(start: VecLike, end: VecLike): [Vec, Vec] {

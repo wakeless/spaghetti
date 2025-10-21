@@ -10,18 +10,24 @@ import { AddNodeDefinition } from './types/AddNode'
 import { ConditionalNodeDefinition } from './types/ConditionalNode'
 import { DivideNodeDefinition } from './types/DivideNode'
 import { EarthquakeNodeDefinition } from './types/EarthquakeNode'
+import { GeneratorNodeDefinition } from './types/GeneratorNode'
 import { MultiplyNodeDefinition } from './types/MultiplyNode'
 import {
 	ExecutionResult,
 	InfoValues,
 	NodeDefinition,
 	NodeDefinitionConstructor,
-} from './types/shared'
+} from './types/NodeDefinition'
 import { SliderNodeDefinition } from './types/SliderNode'
+import { StoreNodeDefinition } from './types/StoreNode'
 import { SubtractNodeDefinition } from './types/SubtractNode'
 
 /** All our node types */
 export const NodeDefinitions = {
+	// Systems modeling nodes
+	store: StoreNodeDefinition,
+	generator: GeneratorNodeDefinition,
+	// Mathematical operation nodes
 	add: AddNodeDefinition,
 	subtract: SubtractNodeDefinition,
 	multiply: MultiplyNodeDefinition,

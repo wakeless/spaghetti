@@ -1,4 +1,4 @@
-import { sleep, T, TldrawUiSlider, useEditor } from 'tldraw'
+import { T, TldrawUiSlider, useEditor } from 'tldraw'
 import { SliderIcon } from '../../components/icons/SliderIcon'
 import { NODE_HEADER_HEIGHT_PX, NODE_ROW_HEIGHT_PX, NODE_WIDTH_PX } from '../../constants'
 import { ShapePort } from '../../ports/Port'
@@ -9,6 +9,7 @@ import {
 	NodeComponentProps,
 	NodeDefinition,
 	NodeRow,
+	sleep,
 	updateNode,
 } from './shared'
 
