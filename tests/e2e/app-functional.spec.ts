@@ -36,13 +36,11 @@ test.describe('App Functionality', () => {
       '.tlui-toolbar'
     ];
 
-    let foundElement = false;
     for (const selector of possibleSelectors) {
       const element = page.locator(selector);
       const count = await element.count();
       console.log(`Selector "${selector}": ${count} elements found`);
       if (count > 0) {
-        foundElement = true;
         await expect(element.first()).toBeVisible();
         break;
       }
